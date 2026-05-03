@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Gerenciador de Tarefas</title>
+<style>
+  :root {
+    --bg: #ffffff; --bg2: #f4f4f5; --bg3: #e4e4e7;
+    --text: #18181b; --text2: #52525b; --text3: #a1a1aa;
+    --border: #e4e4e7; --border2: #d4d4d8;
+    --danger-bg: #fef2f2; --danger-text: #dc2626; --danger-border: #fca5a5;
+    --warning-bg: #fffbeb; --warning-text: #d97706; --warning-border: #fcd34d;
+    --success-bg: #f0fdf4; --success-text: #16a34a; --success-border: #86efac;
+    --info-bg: #eff6ff; --info-text: #2563eb;
+    --radius: 8px; --radius-sm: 5px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg2); color: var(--text); min-height: 100vh; }
+  .container { max-width: 860px; margin: 0 auto; padding: 2rem 1rem; }
+
+  /* HEADER */
+  .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 10px; }
+  .title { font-size: 20px; font-weight: 600; color: var(--text); }
+  .stats { display: flex; gap: 8px; flex-wrap: wrap; }
+  .stat { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-sm); padding: 5px 13px; font-size: 13px; color: var(--text2); }
+  .stat span { font-weight: 600; color: var(--text); }
+
+  /* THEME BAR */
+  .theme-bar { display: flex; gap: 6px; margin-bottom: 1.1rem; align-items: center; }
+  .theme-lbl { font-size: 12px; color: var(--text3); margin-right: 4px; }
+  .theme-btn { border: 0.5px solid var(--border2); border-radius: var(--radius-sm); padding: 5px 16px; font-size: 13px; cursor: pointer; font-weight: 500; background: transparent; color: var(--text2); }
+  .theme-btn.active { background: var(--bg); color: var(--text); border-color: var(--text3); }
+
+  /* ADD BOX */
+  .add-box { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 1.1rem; display: flex; flex-direction: column; gap: 8px; }
+  .add-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .add-row input[type=text], .add-row input[type=url] { flex: 1; min-width: 120px; font-size: 13px; padding: 6px 10px; border: 0.5px solid var(--border2); border-radius: var(--radius-sm); background: var(--bg2); color: var(--text); outline: none; }
+  .add-row input[type=text]:focus, .add-row input[type=url]:focus { border-color: var(--text3); }
+  .add-row input[type=date] { font-size: 13px; flex: 0 0 150px; padding: 6px 10px; border: 0.5px solid var(--border2); border-radius: var(--radius-sm); background: var(--bg2); color: var(--text); outline: none; }
+  .add-row select { font-size: 13px; padding: 6px 10px; border: 0.5px solid var(--border2); border-radius: var(--radius-sm); background: var(--bg2); color: var(--text); outline: none; cursor: pointer; }
+  .prio-sel { flex: 0 0 130px; } .recur-sel { flex: 0 0 130px; }
+  .add-btn { background: var(--text); color: var(--bg); border: none; border-radius: var(--radius-sm); padding: 6px 18px; font-size: 13px; cursor: pointer; font-weight: 600; }
+  .add-btn:hover { opacity: .85; }
+
+  /* FILTERS */
+  .controls { display: flex; gap: 7px; margin-bottom: 1rem; flex-wrap: wrap; }
+  .filter-btn { background: transparent; border: 0.5px solid var(--border2); border-radius: var(--radius-sm); padding: 5px 13px; font-size: 12px; cursor: pointer; color: var(--text2); }
+  .filter-btn.active { background: var(--bg); color: var(--text); border-color: var(--text3); font-weight: 600; }
+
+  /* SHARED CARD PARTS */
+  .check { width: 17px; height: 17px; border-radius: 4px; border: 1.5px solid var(--border2); cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; color: transparent; margin-top: 1px; }
+  .check.checked { background: var(--success-bg); border-color: var(--success-border); color: var(--success-text); }
+  .task-body { flex: 1; min-width: 0; }
+  .task-text { font-size: 14px; color: var(--text); }
+  .done .task-text { text-decoration: line-through; color: var(--text3); }
+  .task-meta { display: flex; align-items: center; gap: 5px; margin-top: 4px; flex-wrap: wrap; }
+  .task-link { font-size: 11px; color: var(--info-text); text-decoration: none; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .task-link:hover { text-decoration: underline; }
+  .due-tag { font-size: 11px; padding: 2px 7px; border-radius: var(--radius-sm); font-weight: 500; }
+  .due-tag.overdue { background: var(--danger-bg); color: var(--danger-text); }
+  .due-tag.today { background: var(--warning-bg); color: var(--warning-text); }
+  .due-tag.soon { background: var(--info-bg); color: var(--info-text); }
+  .due-tag.ok { background: var(--bg2); color: var(--text2); }
+  .recur-tag { font-size: 11px; padding: 2px 7px; border-radius: var(--radius-sm); background: var(--bg2); color: var(--text2); }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: var(--radius-sm); font-weight: 600; flex-shrink: 0; }
+  .badge.alta { background: var(--danger-bg); color: var(--danger-text); }
+  .badge.media { background: var(--warning-bg); color: var(--warning-text); }
+  .badge.baixa { background: var(--success-bg); color: var(--success-text); }
+  .del-btn { background: none; border: none; cursor: pointer; font-size: 13px; color: var(--text3); padding: 2px 4px; flex-shrink: 0; }
+  .del-btn:hover { color: var(--danger-text); }
+
+  /* LISTA */
+  .section-label { font-size: 11px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; margin: 1.1rem 0 6px; }
+  .task-list { display: flex; flex-direction: column; gap: 6px; }
+  .lcard { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 11px 14px; display: flex; align-items: flex-start; gap: 10px; transition: border-color .15s; }
+  .lcard:hover { border-color: var(--border2); }
+  .lcard.overdue { border-left: 3px solid var(--danger-border); }
+  .lcard.today-due { border-left: 3px solid var(--warning-border); }
+  .lcard.done { opacity: .5; }
+
+  /* KANBAN */
+  .kanban-board { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
+  .kcol { background: var(--bg2); border-radius: var(--radius); padding: 12px; }
+  .kcol-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--text2); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+  .kcol-title .cnt { background: var(--bg); border-radius: 99px; padding: 1px 8px; font-size: 11px; color: var(--text3); }
+  .kcard { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 7px; display: flex; align-items: flex-start; gap: 8px; }
+  .kcard.overdue { border-top: 2px solid var(--danger-border); }
+  .kcard.today-due { border-top: 2px solid var(--warning-border); }
+  .kcard.done { opacity: .5; }
+  .no-tasks { font-size: 12px; color: var(--text3); padding: 6px 0; }
+
+  /* CALENDAR */
+  .cal-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .cal-nav-btn { background: var(--bg); border: 0.5px solid var(--border2); border-radius: var(--radius-sm); padding: 5px 14px; cursor: pointer; font-size: 16px; color: var(--text2); }
+  .cal-nav-btn:hover { background: var(--bg2); }
+  .cal-month { font-size: 16px; font-weight: 600; color: var(--text); }
+  .cal-grid { display: grid; grid-template-columns: repeat(7,1fr); gap: 3px; }
+  .cal-dow { text-align: center; font-size: 11px; font-weight: 700; color: var(--text3); padding: 5px 0; text-transform: uppercase; letter-spacing: .04em; }
+  .cal-day { min-height: 76px; background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-sm); padding: 6px; cursor: pointer; transition: border-color .1s; }
+  .cal-day:hover { border-color: var(--border2); }
+  .cal-day.other-month { opacity: .3; }
+  .cal-day.is-today { border-color: var(--warning-border); }
+  .cal-day.selected { border-color: var(--text); background: var(--bg2); }
+  .cal-day-num { font-size: 12px; font-weight: 600; color: var(--text2); margin-bottom: 4px; }
+  .cal-day.is-today .cal-day-num { color: var(--warning-text); }
+  .cal-dot-wrap { display: flex; flex-direction: column; gap: 2px; }
+  .cal-dot { font-size: 10px; padding: 1px 5px; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.5; }
+  .cal-dot.alta { background: var(--danger-bg); color: var(--danger-text); }
+  .cal-dot.media { background: var(--warning-bg); color: var(--warning-text); }
+  .cal-dot.baixa { background: var(--success-bg); color: var(--success-text); }
+  .cal-dot.done-dot { opacity: .4; text-decoration: line-through; }
+  .sel-day-panel { margin-top: 16px; background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+  .sel-day-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 10px; }
+  .scard { background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 7px; display: flex; align-items: flex-start; gap: 8px; }
+  .scard.done { opacity: .5; }
+  .empty { text-align: center; padding: 2rem; color: var(--text3); font-size: 13px; }
+
+  @media(max-width:600px){
+    .kanban-board{grid-template-columns:1fr}
+    .cal-grid{gap:2px}
+    .cal-day{min-height:54px}
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <span class="title">📋 Tarefas de trabalho</span>
+    <div class="stats">
+      <div class="stat">Pendentes <span id="s-pend">0</span></div>
+      <div class="stat">Vencidas <span id="s-over">0</span></div>
+      <div class="stat">Concluídas hoje <span id="s-done">0</span></div>
+    </div>
+  </div>
+
+  <div class="theme-bar">
+    <span class="theme-lbl">Interface:</span>
+    <button class="theme-btn active" onclick="setTheme('lista',this)">📋 Lista</button>
+    <button class="theme-btn" onclick="setTheme('kanban',this)">🗂 Kanban</button>
+    <button class="theme-btn" onclick="setTheme('calendario',this)">📅 Calendário</button>
+  </div>
+
+  <div class="add-box">
+    <div class="add-row">
+      <input id="new-task" type="text" placeholder="Nova tarefa..." />
+      <select id="new-prio" class="prio-sel">
+        <option value="alta">Alta</option>
+        <option value="media" selected>Média</option>
+        <option value="baixa">Baixa</option>
+      </select>
+    </div>
+    <div class="add-row">
+      <input type="url" id="new-link" placeholder="Link (opcional)" />
+    </div>
+    <div class="add-row">
+      <input type="date" id="new-date" />
+      <select id="new-recur" class="recur-sel">
+        <option value="nao">Não repete</option>
+        <option value="diaria">Diária</option>
+      </select>
+      <button class="add-btn" onclick="addTask()">+ Adicionar</button>
+    </div>
+  </div>
+
+  <div class="controls" id="filter-bar">
+    <button class="filter-btn active" onclick="setFilter('todas',this)">Todas</button>
+    <button class="filter-btn" onclick="setFilter('hoje',this)">Hoje</button>
+    <button class="filter-btn" onclick="setFilter('vencidas',this)">Vencidas</button>
+    <button class="filter-btn" onclick="setFilter('recorrentes',this)">Recorrentes</button>
+    <button class="filter-btn" onclick="setFilter('concluidas',this)">Concluídas</button>
+  </div>
+
+  <div id="main-content"></div>
+</div>
+
+<script>
+const TODAY = new Date().toISOString().slice(0,10);
+let theme='lista', filter='todas', nextId=1;
+let calYear, calMonth, selDate;
+(function(){const d=new Date();calYear=d.getFullYear();calMonth=d.getMonth();selDate=TODAY;})();
+
+// Carrega tarefas salvas ou usa exemplos
+let tasks = JSON.parse(localStorage.getItem('tasks')||'null') || [
+  {id:nextId++,text:'Verificar e-mails da manhã',priority:'alta',due:TODAY,recur:'diaria',done:false,doneDate:'',link:''},
+  {id:nextId++,text:'Revisar relatório mensal',priority:'alta',due:'',recur:'nao',done:false,doneDate:'',link:''},
+  {id:nextId++,text:'Planejar sprint da semana',priority:'media',due:'',recur:'nao',done:false,doneDate:'',link:''},
+];
+nextId = tasks.length ? Math.max(...tasks.map(t=>t.id))+1 : 1;
+
+function save(){localStorage.setItem('tasks',JSON.stringify(tasks));}
+
+document.getElementById('new-task').addEventListener('keydown',e=>{if(e.key==='Enter')addTask();});
+
+function setTheme(t,el){
+  theme=t;
+  document.querySelectorAll('.theme-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('filter-bar').style.display=t==='lista'?'flex':'none';
+  render();
+}
+function setFilter(f,el){
+  filter=f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  render();
+}
+function addTask(){
+  const txt=document.getElementById('new-task').value.trim();
+  if(!txt)return;
+  tasks.unshift({id:nextId++,text:txt,priority:document.getElementById('new-prio').value,
+    due:document.getElementById('new-date').value,recur:document.getElementById('new-recur').value,
+    done:false,doneDate:'',link:document.getElementById('new-link').value.trim()});
+  document.getElementById('new-task').value='';
+  document.getElementById('new-link').value='';
+  document.getElementById('new-date').value='';
+  save(); render();
+}
+function toggleTask(id){const t=tasks.find(t=>t.id===id);if(!t)return;t.done=!t.done;t.doneDate=t.done?TODAY:'';save();render();}
+function deleteTask(id){tasks=tasks.filter(t=>t.id!==id);save();render();}
+
+function dueStatus(due){
+  if(!due)return null;
+  if(due<TODAY)return'overdue';
+  if(due===TODAY)return'today';
+  return(new Date(due)-new Date(TODAY))/86400000<=3?'soon':'ok';
+}
+function dueLabel(due,st){
+  if(!due)return null;
+  if(st==='overdue'){const d=Math.round((new Date(TODAY)-new Date(due))/86400000);return d===1?'Venceu ontem':`Há ${d} dias`;}
+  if(st==='today')return'Vence hoje';
+  if(st==='soon'){const d=Math.round((new Date(due)-new Date(TODAY))/86400000);return`Em ${d}d`;}
+  const[y,m,d]=due.split('-');return`${d}/${m}/${y}`;
+}
+function linkHost(url){try{return new URL(url).hostname.replace('www.','');}catch(e){return url;}}
+
+function cardInner(t){
+  const st=dueStatus(t.due),lbl=dueLabel(t.due,st);
+  const labels={alta:'Alta',media:'Média',baixa:'Baixa'};
+  return`<div class="check${t.done?' checked':''}" onclick="toggleTask(${t.id})">${t.done?'✓':''}</div>
+    <div class="task-body">
+      <div class="task-text">${t.text}</div>
+      <div class="task-meta">
+        ${lbl?`<span class="due-tag ${st}">${lbl}</span>`:''}
+        ${t.recur==='diaria'?'<span class="recur-tag">↻ Diária</span>':''}
+        ${t.link?`<a class="task-link" href="${t.link}" target="_blank">🔗 ${linkHost(t.link)}</a>`:''}
+      </div>
+    </div>
+    <span class="badge ${t.priority}">${labels[t.priority]}</span>
+    <button class="del-btn" onclick="deleteTask(${t.id})">✕</button>`;
+}
+
+function renderLista(){
+  let visible=tasks;
+  if(filter==='hoje') visible=tasks.filter(t=>t.due===TODAY&&!t.done);
+  else if(filter==='vencidas') visible=tasks.filter(t=>t.due&&t.due<TODAY&&!t.done);
+  else if(filter==='recorrentes') visible=tasks.filter(t=>t.recur==='diaria');
+  else if(filter==='concluidas') visible=tasks.filter(t=>t.done);
+  if(!visible.length)return'<div class="empty">Nenhuma tarefa aqui.</div>';
+  if(filter!=='todas'){
+    return`<div class="task-list">${visible.map(t=>{
+      const st=dueStatus(t.due);
+      const cls=['lcard',t.done?'done':'',st==='overdue'&&!t.done?'overdue':'',st==='today'&&!t.done?'today-due':''].filter(Boolean).join(' ');
+      return`<div class="${cls}">${cardInner(t)}</div>`;
+    }).join('')}</div>`;
+  }
+  const groups=[
+    {label:'Vencidas',items:visible.filter(t=>dueStatus(t.due)==='overdue'&&!t.done)},
+    {label:'Hoje',items:visible.filter(t=>t.due===TODAY&&!t.done)},
+    {label:'Próximas',items:visible.filter(t=>(!t.due||t.due>TODAY)&&!t.done)},
+    {label:'Concluídas',items:visible.filter(t=>t.done)},
+  ].filter(g=>g.items.length);
+  return groups.map(g=>`
+    <div class="section-label">${g.label}</div>
+    <div class="task-list">${g.items.map(t=>{
+      const st=dueStatus(t.due);
+      const cls=['lcard',t.done?'done':'',st==='overdue'&&!t.done?'overdue':'',st==='today'&&!t.done?'today-due':''].filter(Boolean).join(' ');
+      return`<div class="${cls}">${cardInner(t)}</div>`;
+    }).join('')}</div>`).join('');
+}
+
+function renderKanban(){
+  const cols=[
+    {label:'Vencidas / Hoje',items:tasks.filter(t=>(dueStatus(t.due)==='overdue'||t.due===TODAY)&&!t.done)},
+    {label:'Próximas',items:tasks.filter(t=>(!t.due||t.due>TODAY)&&!t.done)},
+    {label:'Concluídas',items:tasks.filter(t=>t.done)},
+  ];
+  return`<div class="kanban-board">${cols.map(col=>`
+    <div class="kcol">
+      <div class="kcol-title">${col.label}<span class="cnt">${col.items.length}</span></div>
+      ${col.items.length?col.items.map(t=>{
+        const st=dueStatus(t.due);
+        const cls=['kcard',t.done?'done':'',st==='overdue'&&!t.done?'overdue':'',st==='today'&&!t.done?'today-due':''].filter(Boolean).join(' ');
+        return`<div class="${cls}">${cardInner(t)}</div>`;
+      }).join(''):'<div class="no-tasks">Sem tarefas</div>'}
+    </div>`).join('')}</div>`;
+}
+
+function fmtSelDate(d){
+  const[y,m,day]=d.split('-');
+  const names=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+  return`${parseInt(day)} de ${names[parseInt(m)-1]}`;
+}
+function dayCell(ds,num,other,dayTasks){
+  const isToday=ds===TODAY,isSel=ds===selDate;
+  const cls=['cal-day',other?'other-month':'',isToday?'is-today':'',isSel?'selected':''].filter(Boolean).join(' ');
+  const dots=dayTasks.slice(0,3).map(t=>`<div class="cal-dot ${t.priority}${t.done?' done-dot':''}">${t.text}</div>`).join('');
+  const more=dayTasks.length>3?`<div style="font-size:10px;color:#a1a1aa">+${dayTasks.length-3}</div>`:'';
+  return`<div class="${cls}" onclick="selDay('${ds}')"><div class="cal-day-num">${num}</div><div class="cal-dot-wrap">${dots}${more}</div></div>`;
+}
+function renderCalendar(){
+  const MONTHS=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+  const DOWS=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+  const first=new Date(calYear,calMonth,1);
+  const startDow=first.getDay();
+  const daysInMonth=new Date(calYear,calMonth+1,0).getDate();
+  const prevDays=new Date(calYear,calMonth,0).getDate();
+  const taskMap={};
+  tasks.forEach(t=>{if(t.due){if(!taskMap[t.due])taskMap[t.due]=[];taskMap[t.due].push(t);}});
+  let cells='';
+  for(let i=startDow-1;i>=0;i--){const d=new Date(calYear,calMonth-1,prevDays-i),ds=d.toISOString().slice(0,10);cells+=dayCell(ds,prevDays-i,true,taskMap[ds]||[]);}
+  for(let d=1;d<=daysInMonth;d++){const ds=`${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;cells+=dayCell(ds,d,false,taskMap[ds]||[]);}
+  const total=startDow+daysInMonth,remaining=(7-total%7)%7;
+  for(let d=1;d<=remaining;d++){const ds=new Date(calYear,calMonth+1,d).toISOString().slice(0,10);cells+=dayCell(ds,d,true,taskMap[ds]||[]);}
+  const selTasks=tasks.filter(t=>t.due===selDate);
+  return`
+    <div class="cal-nav">
+      <button class="cal-nav-btn" onclick="calPrev()">‹</button>
+      <span class="cal-month">${MONTHS[calMonth]} ${calYear}</span>
+      <button class="cal-nav-btn" onclick="calNext()">›</button>
+    </div>
+    <div class="cal-grid">
+      ${DOWS.map(d=>`<div class="cal-dow">${d}</div>`).join('')}${cells}
+    </div>
+    <div class="sel-day-panel">
+      <div class="sel-day-title">📅 ${fmtSelDate(selDate)}${selDate===TODAY?' — Hoje':''}</div>
+      ${selTasks.length?selTasks.map(t=>`<div class="scard${t.done?' done':''}">${cardInner(t)}</div>`).join(''):'<div class="empty">Nenhuma tarefa neste dia.</div>'}
+    </div>`;
+}
+function selDay(ds){selDate=ds;render();}
+function calPrev(){calMonth--;if(calMonth<0){calMonth=11;calYear--;}render();}
+function calNext(){calMonth++;if(calMonth>11){calMonth=0;calYear++;}render();}
+
+function render(){
+  tasks.forEach(t=>{if(t.recur==='diaria'&&t.done&&t.doneDate!==TODAY){t.done=false;t.doneDate='';if(t.due)t.due=TODAY;}});
+  document.getElementById('s-pend').textContent=tasks.filter(t=>!t.done).length;
+  document.getElementById('s-over').textContent=tasks.filter(t=>t.due&&t.due<TODAY&&!t.done).length;
+  document.getElementById('s-done').textContent=tasks.filter(t=>t.done&&t.doneDate===TODAY).length;
+  const mc=document.getElementById('main-content');
+  if(theme==='lista') mc.innerHTML=renderLista();
+  else if(theme==='kanban') mc.innerHTML=renderKanban();
+  else mc.innerHTML=renderCalendar();
+}
+
+render();
+</script>
+</body>
+</html>
